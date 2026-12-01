@@ -720,7 +720,7 @@ async function discardDraft(id,btn,fromEditor){
 /* ---- Wallpapers: pick by game, smart sets that update themselves, background follows the open review ---- */
 const WP_KEY='vgd-wallpaper-settings-v2';
 const WP_SETS=[{k:'hall',label:'Hall of fame',desc:'Games you scored 90+'},{k:'year',label:'This year',desc:'Your latest journal year'},{k:'fav',label:'Favourites',desc:'Your favourite games'},{k:'playing',label:'Currently playing',desc:'What you play right now'}];
-let wpSettings={sets:[],ids:[]},wpOpen=new Set(),wpReviewBg=false,wpLimit=24,wpQuery='',wpYear='all';
+let wpFallback=false,wpSettings={sets:[],ids:[],clean:1},wpOpen=new Set(),wpReviewBg=false,wpLimit=24,wpQuery='',wpYear='all';
 function wpKey(title,year){return gameKey(String(title||'').replace(/:\s*$/,''))+'|'+year}
 function wpSetKV(k,v){if(typeof kvSet==='function')kvSet(k,v);else try{localStorage.setItem(k,v)}catch(e){}}
 function wpCatalog(){const base=(D&&D.wallpapers&&D.wallpapers.length)?D.wallpapers:defaultBackgrounds;
@@ -734,13 +734,16 @@ function wpGamesFor(k){const gs=D.games.filter(g=>!g.children);
  return []}
 function wpSetIds(k){const keys=new Set();for(const g of wpGamesFor(k)){keys.add(wpKey(g.title,g.year));if(g.refTitle)keys.add(wpKey(g.refTitle,g.year))}
  return wallpaperCatalog.filter(w=>keys.has(wpKey(w.title,w.year))).map(w=>w.id)}
-function wpLoad(){try{const s=JSON.parse(localStorage.getItem(WP_KEY)||'null');
-  if(s&&Array.isArray(s.sets)&&Array.isArray(s.ids)){wpSettings={sets:s.sets.filter(k=>WP_SETS.some(x=>x.k===k)),ids:s.ids.filter(x=>typeof x==='string')};return}
+function wpLoad(){const four=new Set(defaultBackgrounds.map(w=>w.id));
+ try{const s=JSON.parse(localStorage.getItem(WP_KEY)||'null');
+  if(s&&Array.isArray(s.sets)&&Array.isArray(s.ids)){wpSettings={sets:s.sets.filter(k=>WP_SETS.some(x=>x.k===k)),ids:s.ids.filter(x=>typeof x==='string'),clean:1};
+   if(!s.clean){wpSettings.ids=wpSettings.ids.filter(id=>!four.has(id));wpSetKV(WP_KEY,JSON.stringify(wpSettings))}return}
   const old=JSON.parse(localStorage.getItem('vgd-wallpaper-selection-v1')||'null');
-  wpSettings={sets:[],ids:Array.isArray(old)&&old.length?old:defaultBackgrounds.map(w=>w.id)}}catch(e){wpSettings={sets:[],ids:defaultBackgrounds.map(w=>w.id)}}}
+  wpSettings={sets:[],ids:(Array.isArray(old)?old:[]).filter(id=>typeof id==='string'&&!four.has(id)),clean:1}}catch(e){wpSettings={sets:[],ids:[],clean:1}}}
 function wpApply(){if(!D)return;wallpaperCatalog=wpCatalog();const have=new Set(wallpaperCatalog.map(w=>w.id)),ids=new Set(wpSettings.ids.filter(id=>have.has(id)));
  for(const k of wpSettings.sets)wpSetIds(k).forEach(id=>ids.add(id));
- activeWallpaperIds=ids.size?[...ids]:defaultBackgrounds.map(w=>w.id).filter(id=>have.has(id))}
+ if(!ids.size){const hall=wpSetIds('hall');(hall.length?hall:wallpaperCatalog.map(w=>w.id)).forEach(id=>ids.add(id));wpFallback=true}else wpFallback=false;
+ activeWallpaperIds=[...ids]}
 function wpSave(msg){wpSetKV(WP_KEY,JSON.stringify(wpSettings));wpApply();
  if(!wpReviewBg){if(!activeWallpaperIds.includes(currentWallpaperId))showBackground(activeWallpaperIds[0]);else updateWallpaperCredit()}
  const m=document.querySelector('#wallpaper-message');if(m&&msg)m.textContent=msg;renderWallpaperPicker()}
@@ -762,7 +765,7 @@ function renderWallpaperPicker(){wpApply();
  const groups=wpGroups().filter(g=>(wpYear==='all'||String(g.year)===wpYear)&&(!wpQuery||g.title.toLowerCase().includes(wpQuery.toLowerCase())));
  const years=[...new Set(wallpaperCatalog.map(w=>w.year))].sort((a,b)=>b-a);
  document.querySelector('#wallpaper-controls').innerHTML=`<h3 class="wp-h">Smart sets <small>Switch on and they keep themselves up to date</small></h3><div class="wp-sets">${WP_SETS.map(s=>{const n=wpSetIds(s.k).length,on=wpSettings.sets.includes(s.k);return `<button class="wp-set ${on?'active':''}" aria-pressed="${on}" onclick="wpToggleSet('${s.k}')" ${n?'':'disabled'}><b>${on?'✓ ':''}${esc(s.label)}</b><small>${esc(s.desc)} · ${n} ${n===1?'picture':'pictures'}</small></button>`}).join('')}</div>
- <div class="wallpaper-toolbar"><span><strong>${activeWallpaperIds.length}</strong> ${activeWallpaperIds.length===1?'picture':'pictures'} in rotation${activeWallpaperIds.length===1?' · fixed wallpaper':''}</span><div><button onclick="wpSettings.ids=[];wpSave('Your own picks are cleared.')">Clear my picks</button><button onclick="wpSettings={sets:[],ids:defaultBackgrounds.map(w=>w.id)};wpSave('Back to the original four.')">Original four</button></div></div>
+ <div class="wallpaper-toolbar"><span><strong>${activeWallpaperIds.length}</strong> ${activeWallpaperIds.length===1?'picture':'pictures'} in rotation${activeWallpaperIds.length===1?' · fixed wallpaper':''}${wpFallback?' · nothing picked, so your Hall of fame is showing':''}</span><div><button onclick="wpSettings.ids=[];wpSave('Your own picks are cleared.')">Clear my picks</button><button onclick="wpSettings={sets:[],ids:[],clean:1};wpSave('Everything cleared. Until you pick something, your Hall of fame rotates.')">Reset all</button></div></div>
  <h3 class="wp-h">By game <small>Tap ＋ to add all of a game’s pictures, or open a game to choose single ones</small></h3><div class="filters"><input id="wp-search" aria-label="Search games" placeholder="Search by game…" value="${esc(wpQuery)}"><select id="wp-year" aria-label="Journal year"><option value="all">All years</option>${years.map(y=>`<option value="${y}" ${String(y)===wpYear?'selected':''}>${y}</option>`).join('')}</select></div>`;
  document.querySelector('#wallpaper-grid').className='wp-games';
  document.querySelector('#wallpaper-grid').innerHTML=groups.slice(0,wpLimit).map(g=>{const ids=g.items.map(w=>w.id),on=ids.filter(id=>active.has(id)).length,mine=ids.filter(id=>manual.has(id)).length,open=wpOpen.has(g.key),viaSet=ids.some(id=>fromSets.has(id));
