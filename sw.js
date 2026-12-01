@@ -1,5 +1,5 @@
 // Video Game Diary service worker: works offline, updates itself.
-const SHELL = 'vgd-shell-767f95cd85';
+const SHELL = 'vgd-shell-ea3e588169';
 const IMAGES = 'vgd-images-v1';
 const EXTERNAL = 'vgd-external-v1';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
@@ -14,7 +14,7 @@ self.addEventListener('activate', e => {
 async function networkFirst(req) {
   const cache = await caches.open(SHELL);
   try {
-    const res = await fetch(req);
+    const res = await fetch(req, { cache: 'no-store' });
     if (res.ok) cache.put(req, res.clone());
     return res;
   } catch (e) {
