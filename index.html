@@ -850,14 +850,14 @@ function otdNearest(){const now=new Date(),key=x=>{const t=new Date(now.getFullY
  return best.sort((a,b)=>Math.abs(a.k)-Math.abs(b.k)).slice(0,3)}
 function otdThumb(g){const s=typeof cover==='function'?cover(g):'';return s?`<img src="${esc(s)}" alt="" loading="lazy">`:'<span class="otd-noimg"></span>'}
 function otdGame(x,what){return `<button class="otd-game" onclick="openReview(${x.i})">${otdThumb(x.g)}<span><b>${esc(x.g.title)}</b><small>${what}${x.g.score!=null&&x.g.score!==''?' · '+esc(String(x.g.score)):''}</small></span></button>`}
+let otdOpen=false;
 function onThisDaySection(){if(!D)return '';const now=new Date(),items=otdItems(),label=now.toLocaleDateString('en-GB',{day:'numeric',month:'long'});
  const years=[...new Set(items.map(x=>x.y))].sort((a,b)=>b-a),order={finished:0,started:1,playing:2};
  let body='';
  if(years.length)body=years.map(y=>{const ago=now.getFullYear()-y,xs=items.filter(x=>x.y===y).sort((a,b)=>order[a.kind]-order[b.kind]);
   return `<div class="otd-year"><div class="otd-when"><b>${y}</b><small>${ago===1?'1 year ago':ago+' years ago'}</small></div><div class="otd-games">${xs.map(x=>otdGame(x,x.kind==='finished'?'Finished that day':x.kind==='started'?'Started that day':'Playing · day '+x.day+' of '+x.total)).join('')}</div></div>`}).join('');
  else{const near=otdNearest();body=near.length?`<p class="muted">Nothing on this exact day. Close by:</p><div class="otd-games">${near.map(x=>otdGame(x,'Finished '+x.end.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))).join('')}</div>`:'<p class="muted">Nothing from past years on this day yet.</p>'}
- let shut=false;try{shut=localStorage.getItem('vgd-otd-closed')==='1'}catch(e){}
- return `<details class="otd"${shut?'':' open'} ontoggle="try{localStorage.setItem('vgd-otd-closed',this.open?'0':'1')}catch(e){}"><summary class="otd-head"><h2>On this day</h2><span>${esc(label)}${years.length?' · '+items.length+(items.length===1?' game':' games'):''}</span></summary><div class="otd-body">${body}</div></details>`}
+ return `<details class="otd"${otdOpen?' open':''} ontoggle="otdOpen=this.open"><summary class="otd-head"><h2>On this day</h2><span>${esc(label)}${years.length?' · '+items.length+(items.length===1?' game':' games'):''}</span></summary><div class="otd-body">${body}</div></details>`}
 const renderBeforeOtd=render;render=function(){renderBeforeOtd();if(D&&tab==='overview'){const app=$('#app');app.querySelector('.personal-tools')?.remove();app.insertAdjacentHTML('afterbegin',onThisDaySection())}};
 
 

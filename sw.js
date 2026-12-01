@@ -1,5 +1,5 @@
 // Video Game Diary service worker: works offline, updates itself.
-const SHELL = 'vgd-shell-dc6324f4ef';
+const SHELL = 'vgd-shell-1c4b9acbd7';
 const IMAGES = 'vgd-images-v1';
 const EXTERNAL = 'vgd-external-v1';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
