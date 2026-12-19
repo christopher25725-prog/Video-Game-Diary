@@ -641,6 +641,7 @@ function playHours(g){
 function playDate(g){
  if(!g||g.children)return null;
  if(g.reviewDate&&/^\d{4}-\d{2}-\d{2}/.test(g.reviewDate)){const [y,m]=g.reviewDate.split('-').map(Number);return {year:y,month:m-1}}
+ if(typeof otdRange==='function'){const r=otdRange(g);if(r)return {year:r.end.getFullYear(),month:r.end.getMonth()}}
  for(const p of (g.paragraphs||[]).slice(0,4)){
   const s=String(p).trim();
   if(!/^[\d\s.\-–—\/]+$/.test(s)||!/\d{1,2}[.\-]\d{1,2}/.test(s))continue;
@@ -941,7 +942,7 @@ const badgeBase=badge;badge=function(){badgeBase();const b=document.getElementBy
 /* On this day */
 function otdRange(g){if(!g||g.children)return null;
  for(const p of (g.paragraphs||[]).slice(0,4)){const s=String(p).trim();if(!/^[\d\s.\-–—\/]+$/.test(s))continue;
-  const t=[...s.matchAll(/(\d{1,2})\.(\d{1,2})(?:\.(\d{4}|\d{2})(?!\d))?/g)].map(m=>({d:+m[1],m:+m[2],y:m[3]?(m[3].length===2?2000+ +m[3]:+m[3]):null})).filter(x=>x.d>=1&&x.d<=31&&x.m>=1&&x.m<=12);
+  const t=[...s.matchAll(/(\d{1,2})[.\-](\d{1,2})(?:\.(\d{4}|\d{2})(?!\d))?/g)].map(m=>({d:+m[1],m:+m[2],y:m[3]?(m[3].length===2?2000+ +m[3]:+m[3]):null})).filter(x=>x.d>=1&&x.d<=31&&x.m>=1&&x.m<=12);
   if(!t.length)continue;const a=t[0],z=t[t.length-1],ey=z.y||Number(g.year);if(!ey)return null;
   const sy=a.y||((a.m*100+a.d>z.m*100+z.d)?ey-1:ey),start=new Date(sy,a.m-1,a.d),end=new Date(ey,z.m-1,z.d);
   if(end<start||end-start>3*365*864e5)return null;return {start,end}}
