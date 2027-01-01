@@ -679,7 +679,11 @@ async function readSavedDocument(saved){try{return validatePersonalDocument(save
  if(bad.length){personalUnread=bad;await new Promise((resolve,reject)=>{const tx=personalDB.transaction('documents','readwrite'),st=tx.objectStore('documents'),q=st.get('unreadable');q.onsuccess=()=>{const old=Array.isArray(q.result)?q.result:[],have=new Set(old.map(x=>JSON.stringify(x)));st.put([...old,...bad.filter(x=>!have.has(JSON.stringify(x)))],'unreadable')};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
  return out}
 async function initPersonalDiary(){baseJournalGames=[...D.games];try{personalDB=await new Promise((resolve,reject)=>{let r=indexedDB.open('vgd-personal-diary-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('documents');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('Diary storage is blocked. Close other diary tabs and reload.'))});let saved=await new Promise((resolve,reject)=>{let r=personalDB.transaction('documents').objectStore('documents').get('journal');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});if(saved)personalDocument=await readSavedDocument(saved);mergePersonalReviews()}catch(e){personalError='Browser storage is unavailable. You can write and export a full backup, but local saving is not available.'}}
-function mergePersonalReviews(){D.games=[...baseJournalGames,...personalDocument.reviews.filter(r=>!r.deleted).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.id.localeCompare(b.id)).map(reviewGame)];for(const g of D.games)if(!years.includes(g.year))years.push(g.year);years.sort((a,b)=>a-b);const hy=$('#hdr-year');if(hy)hy.textContent=years[years.length-1]}
+function mergePersonalReviews(){D.games=[...baseJournalGames,...personalDocument.reviews.filter(r=>!r.deleted).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.id.localeCompare(b.id)).map(reviewGame)];for(const g of D.games)if(!years.includes(g.year))years.push(g.year);years.sort((a,b)=>a-b);showHeaderYear()}
+// the calendar decides, not the last review; also right when the app stays open over New Year
+function latestYear(){return Math.max(new Date().getFullYear(),...years)}
+function showHeaderYear(){const hy=$('#hdr-year');if(hy)hy.textContent=latestYear()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)showHeaderYear()});
 async function persistPersonal(next){if(!personalDB)throw Error(personalError||'Local saving is unavailable. Download a backup of your work.');await new Promise((resolve,reject)=>{let tx=personalDB.transaction('documents','readwrite');tx.objectStore('documents').put(next,'journal');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Saving failed'))});personalDocument=next;mergePersonalReviews()}
 // Every change goes through here, one after the other, and always starts from the newest saved state.
 let personalWrites=Promise.resolve();
@@ -845,9 +849,17 @@ function timelineSection(){
 function catAverage(gs,k){const cs=gs.filter(g=>g.categories&&g.categories[k]);return cs.length?cs.reduce((s,g)=>s+g.categories[k][0]/g.categories[k][1]*100,0)/cs.length:null}
 // the date a game was finished, but only if it falls in the year the game is filed under
 function dateIn(g,y){const d=playDate(g);return d&&d.year===y?d:null}
+function recapYearTabs(ys,y){return `<div class="recap-years" role="tablist" aria-label="Choose a year">${ys.map(v=>`<button role="tab" aria-selected="${v===y}" class="${v===y?'active':''}" onclick="recapYear=${v};render()">${v}</button>`).join('')}</div>`}
+// a year that has started but has no reviews yet
+function renderNewYear(y,ys,prev){$('#app').innerHTML=`${recapYearTabs(ys,y)}
+ <section class="recap-hero"><div class="eyebrow">Your year in review</div><h1>${y} in games</h1><p class="recap-lede">Nothing finished yet. This page fills up with your first review of ${y}.</p></section>
+ ${playingShelf()}
+ <div class="list-actions" style="margin-top:26px"><button onclick="recapYear=${prev};render();scrollTo(0,0)">Look back at ${prev} →</button></div>`}
 function renderRecap(){
- const ys=statYears();if(!ys.length){$('#app').innerHTML='<div class="empty-state">No reviews yet.</div>';return}
- if(!recapYear||!ys.includes(recapYear))recapYear=ys[ys.length-1];
+ const done=statYears();if(!done.length){$('#app').innerHTML='<div class="empty-state">No reviews yet.</div>';return}
+ const ys=done.includes(latestYear())?done:[...done,latestYear()];
+ if(!recapYear||!ys.includes(recapYear))recapYear=done[done.length-1];
+ if(!done.includes(recapYear)){renderNewYear(recapYear,ys,done[done.length-1]);return}
  const y=recapYear,gsAll=D.games.filter(g=>g.year===y),gs=realEntries(gsAll),all=D.games;
  const sorted=[...gsAll].sort((a,b)=>b.score-a.score),goty=sorted[0],worst=sorted.length>2?sorted[sorted.length-1]:null;
  const hrs=gs.map(playHours).filter(h=>h!=null),total=hrs.reduce((s,h)=>s+h,0),longest=[...gs].filter(g=>playHours(g)!=null).sort((a,b)=>playHours(b)-playHours(a))[0];
@@ -860,7 +872,7 @@ function renderRecap(){
  const best=cats.length?cats.reduce((b,c)=>(c.v-c.all)>(b.v-b.all)?c:b):null;
  const yAvg=avg(gsAll),allAvg=avg(all),diff=(yAvg-allAvg);
  const highlight=(label,g,extra)=>g?`<div class="recap-high" onclick="openReview(${D.games.indexOf(g)})">${miniPoster(g)}<div><small>${label}</small><b>${esc(g.title)}</b><span>${extra}</span></div></div>`:'';
- $('#app').innerHTML=`<div class="recap-years" role="tablist" aria-label="Choose a year">${ys.map(v=>`<button role="tab" aria-selected="${v===y}" class="${v===y?'active':''}" onclick="recapYear=${v};render()">${v}</button>`).join('')}</div>
+ $('#app').innerHTML=`${recapYearTabs(ys,y)}
  <section class="recap-hero"><div class="eyebrow">Your year in review</div><h1>${y} in games</h1><p class="recap-lede">${gsAll.length} ${gsAll.length===1?'entry':'entries'} reviewed${total?` · ${Math.round(total).toLocaleString('en-GB')} hours played`:''} · average score ${yAvg}<span class="muted"> (${diff>=0?'+':''}${isFinite(diff)?diff.toFixed(1):'0'} vs. your all-time ${allAvg})</span></p></section>
  ${goty?`<section class="recap-goty"><div class="recap-goty-cover">${poster(goty)}</div><div><div class="eyebrow">Game of the year</div><h2>${esc(goty.title)}</h2><p class="score" style="font-size:34px;margin:6px 0 14px">${goty.score}<small style="font-size:14px;color:var(--muted)"> / 100</small></p>${excerpt(goty)?`<p class="recap-quote">“${esc(excerpt(goty))}”</p>`:''}<button onclick="openReview(${D.games.indexOf(goty)})">Read your review →</button></div></section>`:''}
  <div class="stats"><div class="stat"><label>REVIEWS</label><strong>${gsAll.length}</strong><small>${finished} finished · ${gsAll.length-finished} DNF or mixed</small></div><div class="stat"><label>HOURS PLAYED</label><strong>${total?Math.round(total).toLocaleString('en-GB'):'—'}</strong><small>${hrs.length?`Recorded for ${hrs.length} of ${gs.length} games`:'No playtime recorded'}</small></div><div class="stat"><label>LONGEST GAME</label><strong style="font-size:26px">${longest?fmtHours(playHours(longest)):'—'}</strong><small>${longest?esc(longest.title):'—'}</small></div><div class="stat"><label>BUSIEST MONTH</label><strong style="font-size:26px">${byM[busiest].length?MONTHS_LONG[busiest]:'—'}</strong><small>${byM[busiest].length?byM[busiest].length+' games finished or stopped':'No dates recorded'}</small></div></div>
